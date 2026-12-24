@@ -390,7 +390,8 @@ module Kiq
           # Otherwise finalize in sub batch complete callback
           cb_batch = Batch.new
           cb_batch.callback_batch = "true"
-          cb_batch.on(:complete, Batch::Callback::Finalize, {"bid" => bid, "event" => event_name})
+          cb_batch.on(:complete, Batch::Callback::Finalize,
+            {"bid" => bid, "event" => event_name} of String => ::Kiq::Arg)
           cb_batch.add_jobs do
             push_callbacks callback_args, queue.not_nil!
           end
