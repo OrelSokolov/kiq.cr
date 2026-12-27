@@ -24,7 +24,7 @@ def dags_case(id, result)
 end
 
 DAGS_REDIS_OK = begin
-  ::Redis::Client.new(URI.parse("dags_redis://127.0.0.1:6379/15")).ping
+  ::Redis::Client.new(URI.parse("redis://127.0.0.1:6379/15")).ping
   true
 rescue ex
   false
@@ -38,7 +38,7 @@ DAGS_LOG = [] of String
 
 DAGS_CFG = begin
   cfg = Kiq.default_configuration
-  cfg.redis = "dags_redis://127.0.0.1:6379/15"
+  cfg.redis = "redis://127.0.0.1:6379/15"
   cfg.concurrency = 1
   cfg.timeout = 2
   cfg.poll_interval_average = 0.2
@@ -620,6 +620,10 @@ if RUN_DAGS
   end
   seen << "released:#{dags_redis.exists("lock-1") == 0}"
   dags_emit("dag_lock", seen.join(","))
+else
+  pending "kiq dags oracle mirror (requires local Redis on 127.0.0.1:6379)" do
+    assert false
+  end
 end
 
 # --- helpers -----------------------------------------------------------------
@@ -661,16 +665,20 @@ end
 
 # --- run ---------------------------------------------------------------------
 
-describe "sidekiq-dags oracle" do
-  DagsOut.lines.each do |line|
-    id, value = line.split('\t', 2)
-    it id do
-      value.should eq DAGS_EXPECTED[id]
+# Only with Redis: without it no case ran, so there is nothing to compare
+# against the oracle (the pending block above reports the skip instead).
+if RUN_DAGS
+  describe "sidekiq-dags oracle" do
+    DagsOut.lines.each do |line|
+      id, value = line.split('\t', 2)
+      it id do
+        value.should eq DAGS_EXPECTED[id]
+      end
     end
-  end
 
-  it "covers every oracle case" do
-    DagsOut.lines.size.should eq DAGS_EXPECTED.size
-    DagsOut.lines.map { |l| l.split('\t', 2)[0] }.should eq DAGS_EXPECTED.keys
+    it "covers every oracle case" do
+      DagsOut.lines.size.should eq DAGS_EXPECTED.size
+      DagsOut.lines.map { |l| l.split('\t', 2)[0] }.should eq DAGS_EXPECTED.keys
+    end
   end
 end
