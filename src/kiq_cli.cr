@@ -71,10 +71,13 @@ module Kiq
       done = Channel(Nil).new
       Signal::INT.trap { done.close }
       Signal::TERM.trap { done.close }
-      Signal::TSTP.trap do
-        puts "Kiq quiet: no new jobs will be started"
-        launcher.quiet
-      end
+      # TSTP has no counterpart on Windows (Signal::TSTP is not defined there)
+      {% unless flag?(:win32) %}
+        Signal::TSTP.trap do
+          puts "Kiq quiet: no new jobs will be started"
+          launcher.quiet
+        end
+      {% end %}
 
       launcher.run
       done.receive?

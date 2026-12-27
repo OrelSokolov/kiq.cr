@@ -1,0 +1,60 @@
+# CI: specs on every push / PR on Linux, macOS and Windows, plus the
+# minimum Crystal declared in shard.yml. The Redis-backed suites
+# (oracle / web / dags / unit / CLI) need a Redis on 127.0.0.1:6379 —
+# without one they go pending, which is the case on Windows (no native
+# Redis there). Windows is `experimental`: Crystal's win32 support is a
+# preview, so a red Windows job is visible in the run but doesn't fail
+# the workflow status / badge.
+#
+# bin/kiq is built before `crystal spec` so the CLI suite runs too
+# (it stays pending when the binary is missing).
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  spec:
+    name: spec · ${{ matrix.os }} · crystal ${{ matrix.crystal }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    continue-on-error: ${{ matrix.experimental || false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            crystal: latest
+          # minimum supported compiler (shard.yml: crystal >= 1.21.0)
+          - os: ubuntu-latest
+            crystal: '1.21'
+          - os: macos-latest
+            crystal: latest
+          - os: windows-latest
+            crystal: latest
+            experimental: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: ${{ matrix.crystal }}
+
+      - name: Start Redis
+        if: runner.os != 'Windows'
+        uses: shogo82148/actions-setup-redis@v1
+        with:
+          redis-version: '7'
+
+      - name: Install shards
+        run: shards install
+
+      - name: Build kiq CLI (bin/kiq, so spec/cli_spec.cr runs)
+        run: shards build kiq
+
+      - name: Run specs
+        run: crystal spec

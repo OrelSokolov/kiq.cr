@@ -1,0 +1,95 @@
+# Release: prebuilt `kiq` worker binaries for Linux / macOS / Windows.
+#
+# * every run (including manual `workflow_dispatch` from any branch) uploads
+#   the archives as workflow artifacts — download them to test a build
+#   without tagging anything;
+# * a `v*` tag additionally attaches them to the GitHub release.
+#
+# Asset naming follows the carat convention
+#   {name}-{version}-{os}-{arch}.tar.gz  (+ .sha256 sidecar)
+# where {name} is shard.yml's `name:` — so `carat install OrelSokolov/kiq.cr`
+# downloads the binary instead of compiling. Windows is `experimental`
+# (Crystal's win32 support is a preview): its failure doesn't fail the run.
+
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write # softprops/action-gh-release uploads release assets
+
+defaults:
+  run:
+    shell: bash # one set of steps for all OSes (Git Bash on Windows has tar + sha256sum)
+
+jobs:
+  build:
+    name: build · ${{ matrix.asset_os }}-${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    continue-on-error: ${{ matrix.experimental || false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # ubuntu-24.04 pinned on purpose: lower glibc baseline than ubuntu-latest
+          - os: ubuntu-24.04
+            asset_os: linux
+            arch: x86_64
+          - os: macos-latest # Apple Silicon
+            asset_os: macos
+            arch: arm64
+          - os: macos-15-intel
+            asset_os: macos
+            arch: x86_64
+          - os: windows-latest
+            asset_os: windows
+            arch: x86_64
+            experimental: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: crystal-lang/install-crystal@v1
+
+      - name: Install shards
+        run: shards install
+
+      - name: Build release binary
+        run: crystal build --release --no-color src/kiq_cli.cr -o kiq
+
+      - name: Smoke test (kiq -V)
+        run: |
+          bin=kiq; [ -f kiq.exe ] && bin=kiq.exe   # crystal appends .exe on windows
+          "./$bin" -V
+
+      - name: Pack asset + sha256 sidecar
+        id: pack
+        run: |
+          bin=kiq; [ -f kiq.exe ] && bin=kiq.exe
+          # version from shard.yml (not the v-prefixed tag) — canonical
+          # convention name, matched by carat's rule 1
+          version="$(grep -E '^version:' shard.yml | head -1 | awk '{print $2}')"
+          asset="kiq_cr-${version}-${{ matrix.asset_os }}-${{ matrix.arch }}.tar.gz"
+          tar czf "$asset" "$bin"
+          sha256sum "$asset" > "${asset}.sha256"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.pack.outputs.asset }}
+          path: |
+            ${{ steps.pack.outputs.asset }}
+            ${{ steps.pack.outputs.asset }}.sha256
+          if-no-files-found: error
+
+      - name: Attach to GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            ${{ steps.pack.outputs.asset }}
+            ${{ steps.pack.outputs.asset }}.sha256

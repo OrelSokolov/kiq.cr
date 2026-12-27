@@ -1,5 +1,9 @@
 # kiq.cr
 
+[![CI](https://github.com/OrelSokolov/kiq.cr/actions/workflows/ci.yml/badge.svg)](https://github.com/OrelSokolov/kiq.cr/actions/workflows/ci.yml)
+[![release](https://github.com/OrelSokolov/kiq.cr/actions/workflows/release.yml/badge.svg)](https://github.com/OrelSokolov/kiq.cr/actions/workflows/release.yml)
+[![Release](https://img.shields.io/github/v/release/OrelSokolov/kiq.cr)](https://github.com/OrelSokolov/kiq.cr/releases)
+
 A 1:1 Crystal port of **Sidekiq 8.1.7** — background job processing
 with the namespace renamed `Sidekiq→Kiq` (`sidekiq_options→kiq_options`).
 The Redis wire format is byte-compatible with the real Sidekiq: same
@@ -32,6 +36,11 @@ Standalone worker binary (the `sidekiq` command analogue):
 ```sh
 carat install OrelSokolov/kiq.cr   # -> ~/.carat/bin/kiq
 ```
+
+Releases carry prebuilt `kiq` binaries (`.github/workflows/release.yml`)
+for Linux x86_64, macOS arm64/x86_64 and Windows x86_64, named
+`kiq_cr-{version}-{os}-{arch}.tar.gz` — `carat install` downloads the
+matching one instead of compiling.
 
 ## Usage
 
@@ -142,6 +151,11 @@ Full list with rationale: `PLAN.md` (Russian).
 ```sh
 crystal spec          # web/dags suites require a local Redis, else pending
 ```
+
+CI (`.github/workflows/ci.yml`) runs the suite on GitHub Actions across
+Linux, macOS and Windows, against the latest Crystal and the minimum
+version from `shard.yml`; Windows is experimental (no Redis on the
+runner, so the Redis-backed suites stay pending there).
 
 Oracle: 29 core + 94 web + 59 dags cases recorded with the real
 sidekiq 8.1.7 (`oracle/cases.rb`, `oracle/web_cases.rb`,
