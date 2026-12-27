@@ -39,7 +39,10 @@ end
 
 # All constants live at top level (Crystal forbids constant declaration
 # inside `if`); the seeded case flow below only runs when Redis is up.
-Kiq.default_configuration.redis = "redis://127.0.0.1:6379/15"
+# initial_pool_size=0: the client's pool opens its first connection in the
+# constructor, which would raise here (not inside the WEB_REDIS_OK gate)
+# on a host without Redis — the suite must stay pending instead.
+Kiq.default_configuration.redis = "redis://127.0.0.1:6379/15?initial_pool_size=0"
 Kiq.default_configuration.logger = ::Log.for("Kiq", :error)
 
 WEB_R = Kiq.default_configuration.redis_client
