@@ -27,7 +27,11 @@ module Kiq
           loop do
             break if @done
             now = Time.utc.to_unix_f.to_s
-            members = redis.zrangebyscore(sorted_set, "-inf", now, limit: ["0", "1"])
+            # Tuple2, not an Array: redis 0.17 narrowed the limit parameter to
+            # {String | Int, String | Int}? (an Array no longer satisfies it),
+            # while a tuple is Enumerable(String) on redis 0.16 — the same
+            # LIMIT 0 1 command is produced on both.
+            members = redis.zrangebyscore(sorted_set, "-inf", now, limit: {"0", "1"})
             break if members.empty?
             member = members.first.to_s
             # win the job: only the caller whose ZREM removed it pushes
